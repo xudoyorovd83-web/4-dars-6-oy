@@ -17,9 +17,9 @@ CREATE TABLE courses (
 
 CREATE TABLE enrollments (
     id SERIAL PRIMARY KEY,
-    student_id INT NOT NULL,
-    course_id INT NOT NULL,
-    grade INT NOT NULL,
+    student_id INT NOT NULL REFERENCES students(id),
+    course_id INT NOT NULL REFERENCES courses(id),
+    grade INT DEFAULT 0,
     enrollment_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -44,13 +44,13 @@ INSERT INTO students (name, birth_date) VALUES
 
 INSERT INTO courses (name) VALUES
 ('Math'),
-('English',),
-('Physics', ),
-('Math', ),
-('English', ),
-('Physics', ),
-('Math', ),
-('English', );
+('English'),
+('Physics' ),
+('Math' ),
+('English' ),
+('Physics' ),
+('Math' ),
+('English' );
 
 -------------------TALABALAR YOSHINI HISOBLASH----------------
 CREATE OR REPLACE FUNCTION calculate_age(birth_date DATE)
@@ -64,24 +64,24 @@ SELECT NAME ,calculate_age(birth_date) AS age FROM students;
 
 
 -------------------KURSGA RO'YXATGA QO'SHISH--------------------
-CREATE OR REPLACE FUNCTION enroll_students(course_id INT,studentList TEXT)
+CREATE OR REPLACE FUNCTION enroll_students(course_id INT, studentList TEXT)
 RETURNS VOID AS $$
 DECLARE
-    student INT;
-    cur CURSOR FOR SELECT (jsonb_array_elements_text(studentList :: jsonb))::INT;
+    studentID INT;
+    cur CURSOR FOR 
+        SELECT (jsonb_array_elements_text(studentList::jsonb))::INT;
 BEGIN
-OPEN cur;
+    OPEN cur;
     LOOP
         FETCH cur INTO studentID;
         EXIT WHEN NOT FOUND;
 
-        INSERT INTO enrollments(student_id, course_id,enrollment_date)
-        VALUES (studentID, courseID,CURRENT_DATE);
+        INSERT INTO enrollments(student_id, course_id, enrollment_at)
+        VALUES (studentID, course_id, CURRENT_TIMESTAMP);
     END LOOP;
     CLOSE cur;
 END;
 $$ LANGUAGE plpgsql;
-SELECT enroll_students(2,'[1,2,3,4]');
 
 ----------------------TALABALARGA XABAR YUBORISH------------------
 CREATE OR REPLACE FUNCTION grade_update_notification()
@@ -95,11 +95,10 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
-CREATE TRIGGER grade_update_notification
+CREATE TRIGGER grade_update_trigger
 AFTER UPDATE ON enrollments
 FOR EACH ROW
 EXECUTE FUNCTION grade_update_notification();
-
 
 --------------------------------TALABALAR BAHOSINI HISOBLASH------------------
 CREATE OR REPLACE FUNCTION avg_grade(p_student_id INT)
@@ -180,8 +179,8 @@ $$;
 CREATE OR REPLACE FUNCTION notify_new_enrollment()
 RETURNS TRIGGER AS $$
 BEGIN
-    INSERT INTO notifications(message)
-    VALUES ('Royxatdan otish muvaffaqiyatli bajarildi');
+INSERT INTO notifications(student_id, message)
+VALUES (NEW.student_id, 'Royxatdan otish muvaffaqiyatli bajarildi');
 
     RETURN NEW;
 END;
